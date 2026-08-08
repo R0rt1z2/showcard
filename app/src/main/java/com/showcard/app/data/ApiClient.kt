@@ -106,6 +106,4 @@ object ApiClient {
     fun deezer(): Retrofit = deezerRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun spotifyAuth(): Retrofit = spotifyAuthRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun spotify(): Retrofit = spotifyRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
-
-    fun changelogApi(): ChangelogApi = tmdb().create(ChangelogApi::class.java)
 }

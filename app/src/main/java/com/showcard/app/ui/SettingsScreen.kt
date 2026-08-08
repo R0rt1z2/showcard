@@ -1,6 +1,5 @@
 package com.showcard.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,13 +20,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+import com.showcard.app.BuildConfig
 import com.showcard.app.ui.theme.KanitFont
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: MainViewModel, contentPadding: PaddingValues = PaddingValues(0.dp)) {
     val isMaterialYou by vm.isMaterialYouEnabled.collectAsState()
-    val changelog by vm.changelog.collectAsState()
     val lastFmUser by vm.lastFmUsername.collectAsState()
     val lbUser by vm.listenBrainzUsername.collectAsState()
 
@@ -84,7 +83,7 @@ fun SettingsScreen(vm: MainViewModel, contentPadding: PaddingValues = PaddingVal
                 )
             )
             Text(
-                text = "version 0.1",
+                text = "version ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
@@ -210,34 +209,6 @@ fun SettingsScreen(vm: MainViewModel, contentPadding: PaddingValues = PaddingVal
                 onClick = { showLbDialog = true }
             )
             
-            Spacer(modifier = Modifier.height(48.dp))
-            
-            changelog?.let { entry ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        entry.title?.let { title ->
-                            Text(
-                                title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        entry.items?.filterNotNull()?.takeIf { it.isNotEmpty() }?.let { items ->
-                            if (entry.title != null) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            items.forEach { item ->
-                                BulletPoint(item)
-                            }
-                        }
-                    }
-                }
-            }
-            
             Spacer(modifier = Modifier.height(100.dp))
         }
 
@@ -295,12 +266,4 @@ fun UsernameDialog(title: String, initialValue: String, onDismiss: () -> Unit, o
             }
         }
     )
-}
-
-@Composable
-fun BulletPoint(text: String) {
-    Row(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text("• ", style = MaterialTheme.typography.bodyMedium)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
 }

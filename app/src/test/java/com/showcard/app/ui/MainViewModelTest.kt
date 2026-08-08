@@ -7,7 +7,6 @@ import org.junit.Test
 import com.showcard.app.model.ResultItem
 import com.showcard.app.data.SearchRepository
 import com.showcard.app.data.PreferenceManager
-import com.showcard.app.data.ChangelogRepository
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -55,18 +54,15 @@ class MainViewModelTest {
     @Test
     fun testSearchProvidesResults() = runTest {
         val prefs = mockk<PreferenceManager>(relaxed = true)
-        val changelogRepo = mockk<ChangelogRepository>(relaxed = true)
         
         every { prefs.isMaterialYouEnabled } returns flowOf(true)
         every { prefs.themeMode } returns flowOf("system")
         every { prefs.lastFmUsername } returns flowOf(null)
         every { prefs.listenBrainzUsername } returns flowOf(null)
-        every { changelogRepo.getChangelogForCurrentVersion() } returns flowOf(null)
 
         val vm = MainViewModel(
             repo = FakeRepo(),
-            prefs = prefs,
-            changelogRepo = changelogRepo
+            prefs = prefs
         )
         vm.setActiveMode("movie")
         vm.search("anything")

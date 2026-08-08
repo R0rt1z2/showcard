@@ -1,6 +1,5 @@
 package com.showcard.app
 
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -61,7 +60,6 @@ import com.showcard.app.ui.theme.ShowCardTheme
 import com.showcard.app.ui.SettingsScreen
 
 import com.showcard.app.data.Constants
-import com.showcard.app.data.model.ChangelogEntry
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -105,12 +103,7 @@ class MainActivity : ComponentActivity() {
             val isMaterialYou by viewModel.isMaterialYouEnabled.collectAsState()
             val themeMode by viewModel.themeMode.collectAsState()
             val hazeState = remember { HazeState() }
-            var updateEntry by remember { mutableStateOf<ChangelogEntry?>(null) }
 
-            LaunchedEffect(Unit) {
-                viewModel.checkForUpdates { entry -> updateEntry = entry }
-            }
-            
             ShowCardTheme(
                 isMaterialYou = isMaterialYou,
                 themeMode = themeMode
@@ -167,28 +160,6 @@ class MainActivity : ComponentActivity() {
                             })
                         }
                     }
-                }
-
-                updateEntry?.let { entry ->
-                    AlertDialog(
-                        onDismissRequest = { updateEntry = null },
-                        title = { Text("Update available") },
-                        text = { Text(entry.versionName ?: "") },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Constants.TELEGRAM_CHANNEL_URL))
-                                startActivity(intent)
-                                updateEntry = null
-                            }) {
-                                Text("Update")
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { updateEntry = null }) {
-                                Text("Later")
-                            }
-                        }
-                    )
                 }
             }
         }

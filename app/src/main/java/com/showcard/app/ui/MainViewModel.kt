@@ -2,20 +2,15 @@ package com.showcard.app.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.showcard.app.BuildConfig
-import com.showcard.app.data.ChangelogRepository
 import com.showcard.app.data.PreferenceManager
 import com.showcard.app.data.SearchRepository
-import com.showcard.app.data.model.ChangelogEntry
 import com.showcard.app.di.ServiceLocator
 import com.showcard.app.model.ResultItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -26,8 +21,7 @@ import jp.wasabeef.blurry.Blurry
 
 class MainViewModel(
     private val repo: SearchRepository = ServiceLocator.repository,
-    private val prefs: PreferenceManager = ServiceLocator.preferenceManager,
-    private val changelogRepo: ChangelogRepository = ServiceLocator.changelogRepository
+    private val prefs: PreferenceManager = ServiceLocator.preferenceManager
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -74,9 +68,6 @@ class MainViewModel(
 
     private val _searchError = MutableStateFlow<String?>(null)
     val searchError: StateFlow<String?> = _searchError
-
-    val changelog = changelogRepo.getChangelogForCurrentVersion()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     var selected: ResultItem? = null
 
@@ -205,21 +196,6 @@ class MainViewModel(
     fun setHomeGlowEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setHomeGlowEnabled(enabled)
-        }
-    }
-
-    fun checkForUpdates(onUpdateAvailable: (ChangelogEntry) -> Unit) {
-        viewModelScope.launch {
-            val latestCode = changelogRepo.getLatestRemoteVersionCode() ?: return@launch
-            val lastNotified = prefs.lastNotifiedVersion.first()
-            
-            if (latestCode > BuildConfig.VERSION_CODE && latestCode > lastNotified) {
-                val entry = changelogRepo.getChangelogEntryByVersion(latestCode)
-                if (entry != null) {
-                    onUpdateAvailable(entry)
-                    prefs.setLastNotifiedVersion(latestCode)
-                }
-            }
         }
     }
 
