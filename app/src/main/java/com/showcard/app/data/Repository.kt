@@ -37,16 +37,16 @@ class Repository(private val tmdbApi: TMDBApi = ApiClient.tmdb().create(TMDBApi:
     override suspend fun searchMovies(query: String): List<ResultItem> = withContext(Dispatchers.IO) {
         if (Constants.TMDB_KEY.isEmpty()) throw IllegalStateException("API_KEY_MISSING")
         try {
-            val res = tmdbApi.searchMovies(Constants.TMDB_KEY, query)
-            res.results?.map {
-                val year = it.release_date?.take(4) ?: ""
+            val res = tmdbApi.searchMulti(Constants.TMDB_KEY, query)
+            res.results?.filter { it.media_type == "movie" || it.media_type == "tv" }?.map {
+                val year = (it.release_date ?: it.first_air_date)?.take(4) ?: ""
                 val genres = it.genre_ids?.mapNotNull { id -> GENRE_MAP[id] }?.joinToString(" - ")?.lowercase() ?: ""
                 ResultItem(
                     id = "tmdb_${it.id}",
-                    title = it.title ?: "",
+                    title = it.title ?: it.name ?: "",
                     subtitle = if (year.isNotEmpty()) "($year)" else "",
                     image = it.poster_path?.let { path -> "https://image.tmdb.org/t/p/w780$path" },
-                    typeLabel = "Movie",
+                    typeLabel = if (it.media_type == "tv") "TV Series" else "Movie",
                     overview = it.overview ?: "",
                     releaseYear = year,
                     genres = genres

@@ -190,7 +190,7 @@ fun CardPreview(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(if (isPortrait) 0.55f else 0.45f)
+                        .height(frameHeight.dp)
                         .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(posterCorner.dp))
                         .clip(RoundedCornerShape(posterCorner.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(posterCorner.dp)),
@@ -218,7 +218,7 @@ fun CardPreview(
                 if (showText) {
                     Column(
                         modifier = Modifier
-                            .weight(if (isPortrait) 0.45f else 0.55f)
+                            .weight(1f)
                             .fillMaxWidth()
                             .padding(top = innerPadding),
                         verticalArrangement = when (textPos) {

@@ -21,7 +21,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 2
-        versionName = "1.1"
+        versionName = "1.2"
 
         buildConfigField("String", "TMDB_KEY", "\"${localProperties.getProperty("tmdb.key") ?: ""}\"")
         buildConfigField("String", "RAWG_KEY", "\"${localProperties.getProperty("rawg.key") ?: ""}\"")
