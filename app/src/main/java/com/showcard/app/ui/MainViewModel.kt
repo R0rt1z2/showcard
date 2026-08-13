@@ -51,6 +51,9 @@ class MainViewModel(
     val isHomeGlowEnabled: StateFlow<Boolean> = prefs.isHomeGlowEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val isLiquidGlassEnabled: StateFlow<Boolean> = prefs.isLiquidGlassEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val lastFmUsername: StateFlow<String?> = prefs.lastFmUsername
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -196,6 +199,12 @@ class MainViewModel(
     fun setHomeGlowEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setHomeGlowEnabled(enabled)
+        }
+    }
+
+    fun setLiquidGlassEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setLiquidGlassEnabled(enabled)
         }
     }
 

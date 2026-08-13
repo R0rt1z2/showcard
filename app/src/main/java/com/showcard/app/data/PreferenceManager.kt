@@ -16,6 +16,7 @@ class PreferenceManager(private val context: Context) {
         val MATERIAL_YOU = booleanPreferencesKey("material_you")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HOME_GLOW_ENABLED = booleanPreferencesKey("home_glow_enabled")
+        val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
         val LASTFM_USERNAME = stringPreferencesKey("lastfm_username")
         val LISTENBRAINZ_USERNAME = stringPreferencesKey("listenbrainz_username")
     }
@@ -47,6 +48,16 @@ class PreferenceManager(private val context: Context) {
     suspend fun setHomeGlowEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.HOME_GLOW_ENABLED] = enabled
+        }
+    }
+
+    val isLiquidGlassEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LIQUID_GLASS_ENABLED] ?: false
+    }
+
+    suspend fun setLiquidGlassEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LIQUID_GLASS_ENABLED] = enabled
         }
     }
 

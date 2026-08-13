@@ -58,9 +58,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import com.showcard.app.ui.theme.ShowCardTheme
 import com.showcard.app.ui.SettingsScreen
+import com.showcard.app.ui.liquidglass.LiquidBottomTabs
+import com.showcard.app.ui.liquidglass.LocalLiquidBottomTabScale
+import com.showcard.app.ui.liquidglass.LocalLiquidGlassEnabled
+import com.showcard.app.ui.liquidglass.appBackdropHost
+import com.showcard.app.ui.liquidglass.rememberAppBackdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
-import com.showcard.app.data.Constants
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -102,62 +108,79 @@ class MainActivity : ComponentActivity() {
         setContent {
             val isMaterialYou by viewModel.isMaterialYouEnabled.collectAsState()
             val themeMode by viewModel.themeMode.collectAsState()
+            val isLiquidGlassSettingEnabled by viewModel.isLiquidGlassEnabled.collectAsState()
+            val isLiquidGlassEnabled = isLiquidGlassSettingEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            
             val hazeState = remember { HazeState() }
+            val backdrop = rememberAppBackdrop()
 
             ShowCardTheme(
                 isMaterialYou = isMaterialYou,
                 themeMode = themeMode
             ) {
-                val navController = rememberNavController()
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-                
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    bottomBar = {
-                        if (currentRoute != "editor") {
-                            AppBottomNavigation(navController, viewModel, hazeState)
-                        }
-                    },
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0)
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = "movies",
-                        modifier = Modifier.fillMaxSize().hazeSource(state = hazeState),
-                        enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessHigh)) },
-                        exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessHigh)) },
-                        popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessHigh)) },
-                        popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessHigh)) }
-                    ) {
-                        composable("movies") {
-                            HomeScreen(viewModel, "movie", innerPadding) {
-                                navController.navigate("editor")
+                CompositionLocalProvider(
+                    LocalLiquidGlassEnabled provides isLiquidGlassEnabled
+                ) {
+                    val navController = rememberNavController()
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = navBackStackEntry?.destination?.route
+
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomBar = {
+                            if (currentRoute != "editor") {
+                                AppBottomNavigation(navController, viewModel, hazeState, backdrop)
                             }
-                        }
-                        composable("music") {
-                            HomeScreen(viewModel, "music", innerPadding) {
-                                navController.navigate("editor")
+                        },
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+                    ) { innerPadding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = "movies",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (isLiquidGlassEnabled) {
+                                        Modifier.appBackdropHost(backdrop)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .hazeSource(state = hazeState),
+                            enterTransition = { fadeIn(spring(stiffness = Spring.StiffnessHigh)) },
+                            exitTransition = { fadeOut(spring(stiffness = Spring.StiffnessHigh)) },
+                            popEnterTransition = { fadeIn(spring(stiffness = Spring.StiffnessHigh)) },
+                            popExitTransition = { fadeOut(spring(stiffness = Spring.StiffnessHigh)) }
+                        ) {
+                            composable("movies") {
+                                HomeScreen(viewModel, "movie", innerPadding) {
+                                    navController.navigate("editor")
+                                }
                             }
-                        }
-                        composable("games") {
-                            HomeScreen(viewModel, "game", innerPadding) {
-                                navController.navigate("editor")
+                            composable("music") {
+                                HomeScreen(viewModel, "music", innerPadding) {
+                                    navController.navigate("editor")
+                                }
                             }
-                        }
-                        composable("settings") {
-                            SettingsScreen(viewModel, innerPadding)
-                        }
-                        composable("editor") {
-                            EditorScreen(viewModel, onBack = {
-                                navController.popBackStack()
-                            }, onPickFont = {
-                                pickFontLauncher.launch("*/*")
-                            }, onPickImage = { callback ->
-                                onImagePicked = callback
-                                pickImageLauncher.launch("image/*")
-                            })
+                            composable("games") {
+                                HomeScreen(viewModel, "game", innerPadding) {
+                                    navController.navigate("editor")
+                                }
+                            }
+                            composable("settings") {
+                                SettingsScreen(viewModel, innerPadding)
+                            }
+                            composable("editor") {
+                                EditorScreen(viewModel, onBack = {
+                                    navController.popBackStack()
+                                }, onPickFont = {
+                                    pickFontLauncher.launch("*/*")
+                                }, onPickImage = { callback ->
+                                    onImagePicked = callback
+                                    pickImageLauncher.launch("image/*")
+                                })
+                            }
                         }
                     }
                 }
@@ -182,9 +205,11 @@ class MainActivity : ComponentActivity() {
     private fun AppBottomNavigation(
         navController: androidx.navigation.NavHostController, 
         vm: MainViewModel,
-        hazeState: HazeState
+        hazeState: HazeState,
+        backdrop: LayerBackdrop
     ) {
         val activeMode by vm.activeMode.collectAsState()
+        val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
         
         // Navigation items matching the reference
         val items = listOf(
@@ -194,45 +219,91 @@ class MainActivity : ComponentActivity() {
             Triple("settings", Icons.Default.Settings, "settings")
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = MaterialTheme.colorScheme.surface,
-                        blurRadius = 30.dp,
-                        tint = HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-                    )
-                )
-        ) {
-            // The Navigation Bar (sharp icons)
-            NavigationBar(
-                containerColor = Color.Transparent,
-                tonalElevation = 0.dp,
-                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+        if (isLiquidGlassEnabled) {
+            LiquidBottomTabs(
+                selectedTabIndex = { 
+                    items.indexOfFirst { it.third == activeMode }.coerceAtLeast(0)
+                },
+                onTabSelected = { index ->
+                    val (route, _, mode) = items[index]
+                    if (route == "settings") {
+                        vm.setActiveMode("settings")
+                    } else {
+                        vm.setActiveMode(mode)
+                    }
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                backdrop = backdrop,
+                tabsCount = items.size,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 items.forEach { (route, icon, mode) ->
                     val isSelected = activeMode == mode || (route == "settings" && activeMode == "settings")
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            if (route == "settings") {
-                                vm.setActiveMode("settings")
-                            } else {
-                                vm.setActiveMode(mode)
-                            }
-                            navController.navigate(route) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(icon, contentDescription = null) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f)
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val scale = LocalLiquidBottomTabScale.current()
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(
+                            backgroundColor = MaterialTheme.colorScheme.surface,
+                            blurRadius = 30.dp,
+                            tint = HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
                         )
                     )
+            ) {
+                // The Navigation Bar (sharp icons)
+                NavigationBar(
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                ) {
+                    items.forEach { (route, icon, mode) ->
+                        val isSelected = activeMode == mode || (route == "settings" && activeMode == "settings")
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (route == "settings") {
+                                    vm.setActiveMode("settings")
+                                } else {
+                                    vm.setActiveMode(mode)
+                                }
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(icon, contentDescription = null) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f)
+                            )
+                        )
+                    }
                 }
             }
         }

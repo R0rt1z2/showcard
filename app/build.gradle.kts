@@ -82,6 +82,8 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.7.2")
     implementation("dev.chrisbanes.haze:haze-materials:1.7.2")
 
+    // Liquid Glass backdrop
+    implementation("io.github.kyant0:backdrop:1.0.0")
 
     // Palette for dynamic background colors
     implementation("androidx.palette:palette-ktx:1.0.0")

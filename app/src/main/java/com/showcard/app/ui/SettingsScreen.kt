@@ -184,6 +184,34 @@ fun SettingsScreen(vm: MainViewModel, contentPadding: PaddingValues = PaddingVal
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val liquidGlassEnabled by vm.isLiquidGlassEnabled.collectAsState()
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                onClick = { vm.setLiquidGlassEnabled(!liquidGlassEnabled) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Liquid glass UI (experimental)", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Restart Showcard for this to take effect.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    Switch(
+                        checked = liquidGlassEnabled,
+                        onCheckedChange = { vm.setLiquidGlassEnabled(it) }
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(48.dp))
 
             Text(
