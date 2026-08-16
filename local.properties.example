@@ -1,12 +1,13 @@
 # Copy this file to local.properties and fill in your API keys
 # Get keys from:
 # TMDB: https://www.themoviedb.org/documentation/api
-# RAWG: https://rawg.io/apidocs
+# IGDB: https://api-docs.igdb.com/
 # Last.fm: https://www.last.fm/api
 # Spotify: https://developer.spotify.com/documentation/web-api
 
 tmdb.key=YOUR_TMDB_KEY
-rawg.key=YOUR_RAWG_KEY
+igdb.client.id=YOUR_IGDB_CLIENT_ID
+igdb.client.secret=YOUR_IGDB_CLIENT_SECRET
 lastfm.key=YOUR_LASTFM_KEY
 spotify.client.id=YOUR_SPOTIFY_CLIENT_ID
 spotify.client.secret=YOUR_SPOTIFY_CLIENT_SECRET

@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Divider
-import androidx.compose.material.Text
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
@@ -293,7 +293,7 @@ fun CardPreview(
                         ) {
                             // Show line on the LEFT if centered or aligned RIGHT/END
                             if (showCategoryLine && (categoryAlign == TextAlign.Center || categoryAlign == TextAlign.Right || categoryAlign == TextAlign.End)) {
-                                Divider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f), thickness = 1.dp)
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f), thickness = 1.dp)
                                 Spacer(modifier = Modifier.width(12.dp))
                             }
 
@@ -310,7 +310,7 @@ fun CardPreview(
                             // Show line on the RIGHT if centered or aligned LEFT/START
                             if (showCategoryLine && (categoryAlign == TextAlign.Center || categoryAlign == TextAlign.Left || categoryAlign == TextAlign.Start)) {
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Divider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f), thickness = 1.dp)
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.2f), thickness = 1.dp)
                             }
                         }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showcard.app.MainActivity
+import com.showcard.app.model.Category
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.palette.graphics.Palette
@@ -52,111 +53,218 @@ fun EditorScreen(
     onPickImage: ((String) -> Unit) -> Unit
 ) {
     val context = LocalContext.current as Activity
-    val selectedItem = vm.selected
+    val selectedItem by vm.selectedItem.collectAsState()
+    val draftItem by vm.selectedCardData.collectAsState()
     val density = LocalDensity.current
     val customFont by vm.customFont.collectAsState()
     val blurredBitmap by vm.blurredBitmap.collectAsState()
+    val sessionCategory by vm.sessionCategory.collectAsState()
     
-    var title by remember { mutableStateOf(selectedItem?.title ?: "") }
-    var subtitle by remember { mutableStateOf(selectedItem?.subtitle ?: "") }
-    var category by remember { mutableStateOf(selectedItem?.typeLabel ?: "") }
-    var genres by remember { mutableStateOf(selectedItem?.genres ?: "") }
-    var imageUrl by remember { mutableStateOf(selectedItem?.image) }
-    var overview by remember { mutableStateOf(selectedItem?.overview ?: "") }
+    var title by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.title ?: selectedItem?.title ?: "") }
+    var subtitle by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.subtitle ?: selectedItem?.subtitle ?: "") }
+    var category by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.category ?: selectedItem?.typeLabel ?: "") }
+    var genres by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.genres ?: selectedItem?.genres ?: "") }
+    var imageUrl by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.imageUrl ?: selectedItem?.image) }
+    var overview by remember(selectedItem, draftItem) { mutableStateOf(draftItem?.overview ?: selectedItem?.overview ?: "") }
     
-    var aspectRatio by remember { mutableFloatStateOf(9f / 16f) }
-    var canvasW by remember { mutableFloatStateOf(380f) }
-    var canvasH by remember { mutableFloatStateOf(675f) }
-    var frameHeight by remember { mutableFloatStateOf(350f) }
-    var posterScale by remember { mutableFloatStateOf(1.3f) }
-    var posterX by remember { mutableFloatStateOf(0f) }
-    var posterY by remember { mutableFloatStateOf(0f) }
-    var textPos by remember { mutableStateOf("bottom") }
-    var cardCorner by remember { mutableFloatStateOf(40f) }
-    var posterCorner by remember { mutableFloatStateOf(24f) }
-    var windowCorner by remember { mutableFloatStateOf(30f) }
+    var aspectRatio by remember(draftItem) { mutableFloatStateOf(draftItem?.aspectRatio ?: (9f / 16f)) }
+    var canvasW by remember(draftItem) { mutableFloatStateOf(draftItem?.canvasW ?: 380f) }
+    var canvasH by remember(draftItem) { mutableFloatStateOf(draftItem?.canvasH ?: 675f) }
+    var frameHeight by remember(draftItem) { mutableFloatStateOf(draftItem?.frameHeight ?: 350f) }
+    var posterScale by remember(draftItem) { mutableFloatStateOf(draftItem?.posterScale ?: 1.3f) }
+    var posterX by remember(draftItem) { mutableFloatStateOf(draftItem?.posterX ?: 0f) }
+    var posterY by remember(draftItem) { mutableFloatStateOf(draftItem?.posterY ?: 0f) }
+    var textPos by remember(draftItem) { mutableStateOf(draftItem?.textPos ?: "bottom") }
+    var cardCorner by remember(draftItem) { mutableFloatStateOf(draftItem?.cardCorner ?: 40f) }
+    var posterCorner by remember(draftItem) { mutableFloatStateOf(draftItem?.posterCorner ?: 24f) }
+    var windowCorner by remember(draftItem) { mutableFloatStateOf(draftItem?.windowCorner ?: 30f) }
 
-    var bgType by remember { mutableStateOf("blur") }
-    var bgBlur by remember { mutableFloatStateOf(60f) }
-    var bgZoom by remember { mutableFloatStateOf(1.5f) }
-    var bgOpacity by remember { mutableFloatStateOf(0.4f) }
+    var bgType by remember(draftItem) { mutableStateOf(draftItem?.bgType ?: "blur") }
+    var bgBlur by remember(draftItem) { mutableFloatStateOf(draftItem?.bgBlur ?: 60f) }
+    var bgZoom by remember(draftItem) { mutableFloatStateOf(draftItem?.bgZoom ?: 1.5f) }
+    var bgOpacity by remember(draftItem) { mutableFloatStateOf(draftItem?.bgOpacity ?: 0.4f) }
     
-    var solidBgColor by remember { mutableStateOf(Color(0xFF121212)) }
-    var bgGradientStart by remember { mutableStateOf(Color.Black) }
-    var bgGradientEnd by remember { mutableStateOf(Color(0xFF2C2C2C)) }
+    var solidBgColor by remember(draftItem) { mutableStateOf(draftItem?.solidBgColor?.let { Color(it.toULong()) } ?: Color(0xFF121212)) }
+    var bgGradientStart by remember(draftItem) { mutableStateOf(draftItem?.bgGradientStart?.let { Color(it.toULong()) } ?: Color.Black) }
+    var bgGradientEnd by remember(draftItem) { mutableStateOf(draftItem?.bgGradientEnd?.let { Color(it.toULong()) } ?: Color(0xFF2C2C2C)) }
     
-    var titleSize by remember { mutableFloatStateOf(30f) }
-    var subtitleSize by remember { mutableFloatStateOf(14f) }
-    var categorySize by remember { mutableFloatStateOf(10f) }
-    var genresSize by remember { mutableFloatStateOf(10f) }
-    var descSize by remember { mutableFloatStateOf(12f) }
+    var titleSize by remember(draftItem) { mutableFloatStateOf(draftItem?.titleSize ?: 30f) }
+    var subtitleSize by remember(draftItem) { mutableFloatStateOf(draftItem?.subtitleSize ?: 14f) }
+    var categorySize by remember(draftItem) { mutableFloatStateOf(draftItem?.categorySize ?: 10f) }
+    var genresSize by remember(draftItem) { mutableFloatStateOf(draftItem?.genresSize ?: 10f) }
+    var descSize by remember(draftItem) { mutableFloatStateOf(draftItem?.descSize ?: 12f) }
     
-    var titleAlign by remember { mutableStateOf(TextAlign.Start) }
-    var categoryAlign by remember { mutableStateOf(TextAlign.Start) }
-    var genresAlign by remember { mutableStateOf(TextAlign.Start) }
+    var titleAlign by remember(draftItem) { 
+        mutableStateOf(
+            when(draftItem?.titleAlign) {
+                "Center" -> TextAlign.Center
+                "End" -> TextAlign.End
+                else -> TextAlign.Start
+            }
+        )
+    }
+    var categoryAlign by remember(draftItem) { 
+        mutableStateOf(
+            when(draftItem?.categoryAlign) {
+                "Center" -> TextAlign.Center
+                "End" -> TextAlign.End
+                else -> TextAlign.Start
+            }
+        )
+    }
+    var genresAlign by remember(draftItem) { 
+        mutableStateOf(
+            when(draftItem?.genresAlign) {
+                "Center" -> TextAlign.Center
+                "End" -> TextAlign.End
+                else -> TextAlign.Start
+            }
+        )
+    }
     
-    var titleSpacing by remember { mutableFloatStateOf(0f) }
-    var subtitleSpacing by remember { mutableFloatStateOf(0f) }
-    var categorySpacing by remember { mutableFloatStateOf(3f) }
-    var genresSpacing by remember { mutableFloatStateOf(1f) }
+    var titleSpacing by remember(draftItem) { mutableFloatStateOf(draftItem?.titleSpacing ?: 0f) }
+    var subtitleSpacing by remember(draftItem) { mutableFloatStateOf(draftItem?.subtitleSpacing ?: 0f) }
+    var categorySpacing by remember(draftItem) { mutableFloatStateOf(draftItem?.categorySpacing ?: 3f) }
+    var genresSpacing by remember(draftItem) { mutableFloatStateOf(draftItem?.genresSpacing ?: 1f) }
     
-    var titleColor by remember { mutableStateOf(Color.White) }
-    var textGradientStart by remember { mutableStateOf(Color(0xFFE11D48)) }
-    var textGradientEnd by remember { mutableStateOf(Color(0xFF0EA5E9)) }
+    var titleColor by remember(draftItem) { mutableStateOf(draftItem?.titleColor?.let { Color(it.toULong()) } ?: Color.White) }
+    var textGradientStart by remember(draftItem) { mutableStateOf(draftItem?.textGradientStart?.let { Color(it.toULong()) } ?: Color(0xFFE11D48)) }
+    var textGradientEnd by remember(draftItem) { mutableStateOf(draftItem?.textGradientEnd?.let { Color(it.toULong()) } ?: Color(0xFF0EA5E9)) }
     
-    var font by remember { mutableStateOf<FontFamily>(FontFamily.Default) }
-    var useGradientText by remember { mutableStateOf(false) }
-    var showDesc by remember { mutableStateOf(false) }
-    var showCategoryLine by remember { mutableStateOf(true) }
-    var applyFontToAll by remember { mutableStateOf(false) }
+    var font by remember(draftItem) { 
+        mutableStateOf<FontFamily>(
+            when(draftItem?.fontType) {
+                "Sans" -> FontFamily.SansSerif
+                "Serif" -> FontFamily.Serif
+                "Mono" -> FontFamily.Monospace
+                else -> FontFamily.Default
+            }
+        ) 
+    }
+    var useGradientText by remember(draftItem) { mutableStateOf(draftItem?.useGradientText ?: false) }
+    var showDesc by remember(draftItem) { mutableStateOf(draftItem?.showDesc ?: false) }
+    var showCategoryLine by remember(draftItem) { mutableStateOf(draftItem?.showCategoryLine ?: true) }
+    var applyFontToAll by remember(draftItem) { mutableStateOf(draftItem?.applyFontToAll ?: false) }
 
     var showExitDialog by remember { mutableStateOf(false) }
+    val targetCategoryId = remember(draftItem, sessionCategory) { 
+        draftItem?.draftCategory ?: sessionCategory
+    }
+
+    val categoriesList by vm.categories.collectAsState()
+    
+    LaunchedEffect(Unit) {
+        if (category.length > 30 && category.contains("-")) {
+            val masterCat = categoriesList.find { it.id == category }
+            if (masterCat != null) category = masterCat.name
+        }
+    }
+    
     val hasChanges by remember {
         derivedStateOf {
-            title != (selectedItem?.title ?: "") ||
-            subtitle != (selectedItem?.subtitle ?: "") ||
-            category != (selectedItem?.typeLabel ?: "") ||
-            genres != (selectedItem?.genres ?: "") ||
-            imageUrl != selectedItem?.image ||
-            overview != (selectedItem?.overview ?: "") ||
+            title != (draftItem?.title ?: selectedItem?.title ?: "") ||
+            subtitle != (draftItem?.subtitle ?: selectedItem?.subtitle ?: "") ||
+            category != (draftItem?.category ?: selectedItem?.typeLabel ?: "") ||
+            genres != (draftItem?.genres ?: selectedItem?.genres ?: "") ||
+            imageUrl != (draftItem?.imageUrl ?: selectedItem?.image) ||
+            overview != (draftItem?.overview ?: selectedItem?.overview ?: "") ||
             customFont != null ||
-            aspectRatio != 9f / 16f ||
-            frameHeight != 350f ||
-            posterScale != 1.3f ||
-            posterX != 0f ||
-            posterY != 0f ||
-            textPos != "bottom" ||
-            cardCorner != 40f ||
-            posterCorner != 24f ||
-            windowCorner != 30f ||
-            bgType != "blur" ||
-            bgBlur != 60f ||
-            bgZoom != 1.5f ||
-            bgOpacity != 0.4f ||
-            solidBgColor != Color(0xFF121212) ||
-            bgGradientStart != Color.Black ||
-            bgGradientEnd != Color(0xFF2C2C2C) ||
-            titleSize != 30f ||
-            subtitleSize != 14f ||
-            categorySize != 10f ||
-            genresSize != 10f ||
-            descSize != 12f ||
-            titleAlign != TextAlign.Start ||
-            categoryAlign != TextAlign.Start ||
-            genresAlign != TextAlign.Start ||
-            titleSpacing != 0f ||
-            subtitleSpacing != 0f ||
-            categorySpacing != 3f ||
-            genresSpacing != 1f ||
-            titleColor != Color.White ||
-            textGradientStart != Color(0xFFE11D48) ||
-            textGradientEnd != Color(0xFF0EA5E9) ||
-            font != FontFamily.Default ||
-            useGradientText != false ||
-            showDesc != false ||
-            showCategoryLine != true ||
-            applyFontToAll != false
+            aspectRatio != (draftItem?.aspectRatio ?: 9f / 16f) ||
+            frameHeight != (draftItem?.frameHeight ?: 350f) ||
+            posterScale != (draftItem?.posterScale ?: 1.3f) ||
+            posterX != (draftItem?.posterX ?: 0f) ||
+            posterY != (draftItem?.posterY ?: 0f) ||
+            textPos != (draftItem?.textPos ?: "bottom") ||
+            cardCorner != (draftItem?.cardCorner ?: 40f) ||
+            posterCorner != (draftItem?.posterCorner ?: 24f) ||
+            windowCorner != (draftItem?.windowCorner ?: 30f) ||
+            bgType != (draftItem?.bgType ?: "blur") ||
+            bgBlur != (draftItem?.bgBlur ?: 60f) ||
+            bgZoom != (draftItem?.bgZoom ?: 1.5f) ||
+            bgOpacity != (draftItem?.bgOpacity ?: 0.4f) ||
+            solidBgColor != (draftItem?.solidBgColor?.let { Color(it.toULong()) } ?: Color(0xFF121212)) ||
+            bgGradientStart != (draftItem?.bgGradientStart?.let { Color(it.toULong()) } ?: Color.Black) ||
+            bgGradientEnd != (draftItem?.bgGradientEnd?.let { Color(it.toULong()) } ?: Color(0xFF2C2C2C)) ||
+            titleSize != (draftItem?.titleSize ?: 30f) ||
+            subtitleSize != (draftItem?.subtitleSize ?: 14f) ||
+            categorySize != (draftItem?.categorySize ?: 10f) ||
+            genresSize != (draftItem?.genresSize ?: 10f) ||
+            descSize != (draftItem?.descSize ?: 12f) ||
+            titleAlign != (when(draftItem?.titleAlign) { "Center" -> TextAlign.Center; "End" -> TextAlign.End; else -> TextAlign.Start }) ||
+            categoryAlign != (when(draftItem?.categoryAlign) { "Center" -> TextAlign.Center; "End" -> TextAlign.End; else -> TextAlign.Start }) ||
+            genresAlign != (when(draftItem?.genresAlign) { "Center" -> TextAlign.Center; "End" -> TextAlign.End; else -> TextAlign.Start }) ||
+            titleSpacing != (draftItem?.titleSpacing ?: 0f) ||
+            subtitleSpacing != (draftItem?.subtitleSpacing ?: 0f) ||
+            categorySpacing != (draftItem?.categorySpacing ?: 3f) ||
+            genresSpacing != (draftItem?.genresSpacing ?: 1f) ||
+            titleColor != (draftItem?.titleColor?.let { Color(it.toULong()) } ?: Color.White) ||
+            textGradientStart != (draftItem?.textGradientStart?.let { Color(it.toULong()) } ?: Color(0xFFE11D48)) ||
+            textGradientEnd != (draftItem?.textGradientEnd?.let { Color(it.toULong()) } ?: Color(0xFF0EA5E9)) ||
+            font != (when(draftItem?.fontType) { "Sans" -> FontFamily.SansSerif; "Serif" -> FontFamily.Serif; "Mono" -> FontFamily.Monospace; else -> FontFamily.Default }) ||
+            useGradientText != (draftItem?.useGradientText ?: false) ||
+            showDesc != (draftItem?.showDesc ?: false) ||
+            showCategoryLine != (draftItem?.showCategoryLine ?: true) ||
+            applyFontToAll != (draftItem?.applyFontToAll ?: false) ||
+            targetCategoryId != (draftItem?.draftCategory ?: sessionCategory)
         }
+    }
+
+    val currentCardData = { isDraft: Boolean ->
+        val currentDraft = draftItem
+        com.showcard.app.model.CardData(
+            id = if (currentDraft?.isDraft == true) currentDraft.id else 0,
+            title = title,
+            subtitle = subtitle,
+            category = category,
+            genres = genres,
+            imageUrl = imageUrl,
+            overview = overview,
+            aspectRatio = aspectRatio,
+            canvasW = canvasW,
+            canvasH = canvasH,
+            frameHeight = frameHeight,
+            posterScale = posterScale,
+            posterX = posterX,
+            posterY = posterY,
+            textPos = textPos,
+            cardCorner = cardCorner,
+            posterCorner = posterCorner,
+            windowCorner = windowCorner,
+            bgType = bgType,
+            bgBlur = bgBlur,
+            bgZoom = bgZoom,
+            bgOpacity = bgOpacity,
+            solidBgColor = solidBgColor.value.toLong(),
+            bgGradientStart = bgGradientStart.value.toLong(),
+            bgGradientEnd = bgGradientEnd.value.toLong(),
+            titleSize = titleSize,
+            subtitleSize = subtitleSize,
+            categorySize = categorySize,
+            genresSize = genresSize,
+            descSize = descSize,
+            titleAlign = titleAlign.toString(),
+            categoryAlign = categoryAlign.toString(),
+            genresAlign = genresAlign.toString(),
+            titleSpacing = titleSpacing,
+            subtitleSpacing = subtitleSpacing,
+            categorySpacing = categorySpacing,
+            genresSpacing = genresSpacing,
+            titleColor = titleColor.value.toLong(),
+            textGradientStart = textGradientStart.value.toLong(),
+            textGradientEnd = textGradientEnd.value.toLong(),
+            useGradientText = useGradientText,
+            showDesc = showDesc,
+            showCategoryLine = showCategoryLine,
+            applyFontToAll = applyFontToAll,
+            fontType = when(font) {
+                FontFamily.SansSerif -> "Sans"
+                FontFamily.Serif -> "Serif"
+                FontFamily.Monospace -> "Mono"
+                else -> "Default"
+            },
+            isDraft = isDraft,
+            draftCategory = targetCategoryId
+        )
     }
 
     BackHandler(enabled = true) {
@@ -260,7 +368,19 @@ fun EditorScreen(
 
             Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 when (selectedTab) {
-                    0 -> ContentTab(title, { title = it }, subtitle, { subtitle = it }, genres, { genres = it }, category, { category = it }, showDesc, { showDesc = it }, overview, { overview = it }, onPickImage = { onPickImage { imageUrl = it } })
+                    0 -> ContentTab(
+                        title, { title = it }, 
+                        subtitle, { subtitle = it }, 
+                        genres, { genres = it }, 
+                        category, 
+                        showDesc, { showDesc = it }, 
+                        overview, { overview = it }, 
+                        onPickImage = { onPickImage { imageUrl = it } }, 
+                        categories = remember(categoriesList) { Category.PRESETS + categoriesList.filter { it.isCustom } },
+                        onCategorySelected = { cat ->
+                            category = cat.name
+                        }
+                    )
                     1 -> RatioTab(canvasH) { w, h, r -> canvasW = w; canvasH = h; aspectRatio = r }
                     2 -> AppearanceTab(useGradientText, { useGradientText = it }, titleColor, { showColorPickerFor = "title" }, textGradientStart, { showColorPickerFor = "textStart" }, textGradientEnd, { showColorPickerFor = "textEnd" }, titleAlign, { titleAlign = it }, categoryAlign, { categoryAlign = it }, genresAlign, { genresAlign = it }, showCategoryLine, { showCategoryLine = it }, bgType, { bgType = it }, bgBlur, { bgBlur = it }, bgOpacity, { bgOpacity = it }, bgZoom, { bgZoom = it }, solidBgColor, { showColorPickerFor = "bgSolid" }, bgGradientStart, { showColorPickerFor = "bgStart" }, bgGradientEnd, { showColorPickerFor = "bgEnd" })
                     3 -> TypographyTab(applyFontToAll, { applyFontToAll = it }, customFont, onPickFont, font, { font = it; vm.setCustomFont(null) }, titleSize, { titleSize = it }, titleSpacing, { titleSpacing = it }, subtitleSize, { subtitleSize = it }, subtitleSpacing, { subtitleSpacing = it }, categorySize, { categorySize = it }, categorySpacing, { categorySpacing = it }, genresSize, { genresSize = it }, genresSpacing, { genresSpacing = it }, showDesc, descSize, { descSize = it })
@@ -270,14 +390,16 @@ fun EditorScreen(
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
+            // Save to Device (Icon only)
+            FilledIconButton(
                 onClick = {
                     val targetW = 2160
                     val targetH = (targetW / aspectRatio).toInt()
@@ -291,8 +413,27 @@ fun EditorScreen(
                         textGradientStart, textGradientEnd, showCategoryLine, applyFontToAll, blurredBitmap
                     )
                 },
+                modifier = Modifier.size(64.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) {
+                Icon(Icons.Default.Download, null)
+            }
+
+            // Save to Library (Icon + Text)
+            Button(
+                onClick = {
+                    val card = currentCardData(false)
+                    (context as MainActivity).captureThumbnail(card, blurredBitmap) { path ->
+                        vm.saveToLibrary(card.copy(thumbnailPath = path))
+                        onBack()
+                    }
+                },
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(64.dp),
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = ButtonDefaults.buttonColors(
@@ -300,9 +441,9 @@ fun EditorScreen(
                     contentColor = MaterialTheme.colorScheme.surface
                 )
             ) {
-                Icon(Icons.Default.Save, null)
+                Icon(Icons.Default.BookmarkAdd, null)
                 Spacer(modifier = Modifier.width(12.dp))
-                Text("SAVE TO DEVICE", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text("SAVE TO LIBRARY", fontWeight = FontWeight.Black, fontSize = 16.sp)
             }
         }
 
@@ -323,17 +464,33 @@ fun EditorScreen(
             AlertDialog(
                 onDismissRequest = { showExitDialog = false },
                 confirmButton = {
-                    TextButton(onClick = { showExitDialog = false; onBack() }) {
-                        Text("Discard", color = MaterialTheme.colorScheme.error)
+                    TextButton(
+                        onClick = { 
+                            showExitDialog = false
+                            val draft = currentCardData(true)
+                            (context as MainActivity).captureThumbnail(draft, blurredBitmap) { path ->
+                                vm.saveDraft(draft.copy(thumbnailPath = path))
+                                onBack()
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("Save & Exit")
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showExitDialog = false }) {
-                        Text("Keep Editing")
+                    TextButton(
+                        onClick = { 
+                            showExitDialog = false
+                            onBack() 
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Discard Changes")
                     }
                 },
                 title = { Text("Unsaved Changes") },
-                text = { Text("You have modified your card. Are you sure you want to discard these changes and go back?") },
+                text = { Text("Do you want to save your changes as a draft? You can continue editing later, or discard your changes now.") },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 titleContentColor = MaterialTheme.colorScheme.onSurface
@@ -343,7 +500,17 @@ fun EditorScreen(
 }
 
 @Composable
-fun ContentTab(title: String, onTitle: (String) -> Unit, subtitle: String, onSubtitle: (String) -> Unit, genres: String, onGenres: (String) -> Unit, category: String, onCategory: (String) -> Unit, showDesc: Boolean, onShowDesc: (Boolean) -> Unit, overview: String, onOverview: (String) -> Unit, onPickImage: () -> Unit) {
+fun ContentTab(
+    title: String, onTitle: (String) -> Unit, 
+    subtitle: String, onSubtitle: (String) -> Unit, 
+    genres: String, onGenres: (String) -> Unit, 
+    category: String, 
+    showDesc: Boolean, onShowDesc: (Boolean) -> Unit, 
+    overview: String, onOverview: (String) -> Unit, 
+    onPickImage: () -> Unit,
+    categories: List<Category> = emptyList(),
+    onCategorySelected: (Category) -> Unit = {}
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(value = title, onValueChange = onTitle, modifier = Modifier.weight(1f), colors = textFieldColors(), shape = MaterialTheme.shapes.medium, label = { Text("Title") })
         Button(onClick = onPickImage, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = MaterialTheme.shapes.medium, modifier = Modifier.height(56.dp)) {
@@ -361,10 +528,14 @@ fun ContentTab(title: String, onTitle: (String) -> Unit, subtitle: String, onSub
     Spacer(modifier = Modifier.height(24.dp))
     Text("QUICK CATEGORY", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), fontSize = 9.sp, fontWeight = FontWeight.Black)
     Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("TV SERIES", "MOVIE", "SONG", "ALBUM", "GAME").forEach { cat ->
-            val isSelected = category.uppercase() == cat
-            Surface(modifier = Modifier.clickable { onCategory(cat) }, shape = MaterialTheme.shapes.small, color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant)) {
-                Text(cat, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Black)
+        categories.forEach { cat ->
+            val isSelected = category.uppercase() == cat.name.uppercase()
+            Surface(modifier = Modifier.clickable { onCategorySelected(cat) }, shape = MaterialTheme.shapes.small, color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant)) {
+                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(getIconForName(cat.iconName), null, modifier = Modifier.size(14.dp), tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text(cat.name.uppercase(), color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                }
             }
         }
     }
@@ -540,3 +711,5 @@ fun AlignmentSection(label: String, current: TextAlign, onSelect: (TextAlign) ->
 
 @Composable
 fun textFieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, cursorColor = MaterialTheme.colorScheme.primary)
+
+

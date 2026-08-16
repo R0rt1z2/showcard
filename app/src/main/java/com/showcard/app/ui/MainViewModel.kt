@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Bitmap
@@ -72,7 +73,33 @@ class MainViewModel(
     private val _searchError = MutableStateFlow<String?>(null)
     val searchError: StateFlow<String?> = _searchError
 
-    var selected: ResultItem? = null
+    private val _sessionCategory = MutableStateFlow<String>("movie")
+    val sessionCategory: StateFlow<String> = _sessionCategory
+
+    private val _drafts = MutableStateFlow<Map<String, com.showcard.app.model.CardData?>>(emptyMap())
+    val drafts: StateFlow<Map<String, com.showcard.app.model.CardData?>> = _drafts
+
+    val libraryCards: StateFlow<List<com.showcard.app.model.CardData>> = repo.getLibraryCards()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val categories: StateFlow<List<com.showcard.app.model.Category>> = repo.getCategories()
+        .map { custom -> com.showcard.app.model.Category.BUILT_IN + custom }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.showcard.app.model.Category.BUILT_IN)
+
+    private val _selectedItem = MutableStateFlow<ResultItem?>(null)
+    val selectedItem: StateFlow<ResultItem?> = _selectedItem
+
+    private val _selectedCardData = MutableStateFlow<com.showcard.app.model.CardData?>(null)
+    val selectedCardData: StateFlow<com.showcard.app.model.CardData?> = _selectedCardData
+
+    fun startEditSession(item: ResultItem?, cardData: com.showcard.app.model.CardData?, categoryId: String) {
+        _selectedItem.value = item
+        _selectedCardData.value = cardData
+        _sessionCategory.value = categoryId
+        if (cardData?.isDraft != true) {
+            clearDraft(categoryId)
+        }
+    }
 
     fun setLastFmUsername(username: String) {
         viewModelScope.launch {
@@ -98,7 +125,6 @@ class MainViewModel(
         if (q.isBlank()) {
             _results.value = emptyList()
         } else if (q.startsWith("http")) {
-            // URL detection
             if (q.contains("spotify.com") || q.contains("apple.com") || q.contains("deezer.com")) {
                 _importSource.value = "link"
                 importFromUrl(q)
@@ -254,6 +280,62 @@ class MainViewModel(
         _activeMode.value = mode
         _results.value = emptyList() // Clear results on tab switch
         _query.value = "" // Optionally clear query for organization
+        loadDraft(mode)
+    }
+
+    fun loadDraft(category: String) {
+        viewModelScope.launch {
+            val draft = repo.getDraftForCategory(category)
+            _drafts.value = _drafts.value.toMutableMap().apply { put(category, draft) }
+        }
+    }
+
+    fun saveDraft(card: com.showcard.app.model.CardData) {
+        viewModelScope.launch {
+            // Always save to the slot where the session started
+            val slot = _sessionCategory.value
+            
+            val savedDraft = card.copy(draftCategory = slot)
+            repo.saveDraft(savedDraft)
+            loadDraft(slot)
+            
+            // Update current selection to keep the session alive with saved state
+            _selectedCardData.value = savedDraft
+        }
+    }
+
+    fun clearDraft(category: String) {
+        viewModelScope.launch {
+            repo.clearDraft(category)
+            _drafts.value = _drafts.value.toMutableMap().apply { put(category, null) }
+        }
+    }
+
+    fun saveToLibrary(card: com.showcard.app.model.CardData) {
+        viewModelScope.launch {
+            repo.saveToLibrary(card)
+        }
+    }
+
+    fun deleteLibraryCard(card: com.showcard.app.model.CardData) {
+        viewModelScope.launch {
+            repo.deleteLibraryCard(card)
+            if (_selectedCardData.value?.id == card.id) {
+                _selectedCardData.value = null
+            }
+        }
+    }
+
+    fun saveCategory(category: com.showcard.app.model.Category) {
+        viewModelScope.launch {
+            repo.saveCategory(category)
+        }
+    }
+
+    fun deleteCategory(category: com.showcard.app.model.Category, reassignTo: String?) {
+        viewModelScope.launch {
+            repo.deleteCategory(category, reassignTo)
+        }
     }
 
     fun search(q: String) {

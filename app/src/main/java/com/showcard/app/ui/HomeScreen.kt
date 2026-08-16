@@ -42,6 +42,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -50,6 +54,7 @@ fun HomeScreen(
     vm: MainViewModel,
     mode: String,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    onLibraryClick: () -> Unit,
     onItemSelected: (ResultItem) -> Unit
 ) {
     val query by vm.query.collectAsState()
@@ -63,8 +68,14 @@ fun HomeScreen(
     val searchError by vm.searchError.collectAsState()
     val homeGlowEnabled by vm.isHomeGlowEnabled.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
+    val drafts by vm.drafts.collectAsState()
+    val currentDraft = drafts[mode]
 
     var showServicePicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mode) {
+        vm.setActiveMode(mode)
+    }
 
     val showResults = results.isNotEmpty() || isLoading
     val listState = rememberLazyListState()
@@ -169,7 +180,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val item = importedResult!!
-                    vm.selected = item
+                    vm.startEditSession(item, null, mode)
                     vm.clearImportedResult()
                     onItemSelected(item)
                 }) {
@@ -264,27 +275,45 @@ fun HomeScreen(
             if (showResults) {
                 Spacer(modifier = Modifier.height(48.dp))
             }
-            // Brand Title
-            Text(
-                text = "SHOWCARD",
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontFamily = KanitFont,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontStyle = FontStyle.Italic,
-                    letterSpacing = 2.sp
-                )
-            )
+            // Brand Title & Library Entry
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "SHOWCARD",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = KanitFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = 2.sp
+                        )
+                    )
 
-            Text(
-                text = when (mode) {
-                    "movie" -> "Movies"
-                    "music" -> "Music"
-                    "game" -> "Games"
-                    else -> ""
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-            )
+                    Text(
+                        text = when (mode) {
+                            "movie" -> "Movies"
+                            "music" -> "Music"
+                            "game" -> "Games"
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                }
+                
+                IconButton(
+                    onClick = onLibraryClick,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
+                    Icon(
+                        Icons.Default.CollectionsBookmark,
+                        contentDescription = "Library",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(if (showResults) 24.dp else 48.dp))
 
@@ -355,6 +384,20 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            currentDraft?.let { draft ->
+                DraftCard(
+                    draft = draft,
+                    onContinue = {
+                        vm.startEditSession(ResultItem(id = draft.id.toString(), title = draft.title), draft, mode)
+                        onItemSelected(ResultItem(id = draft.id.toString(), title = draft.title))
+                    },
+                    onClear = {
+                        vm.clearDraft(mode)
+                    }
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
             if (showResults) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (isLoading) {
@@ -404,7 +447,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .clip(MaterialTheme.shapes.medium)
                                         .clickable {
-                                            vm.selected = item
+                                            vm.startEditSession(item, null, mode)
                                             onItemSelected(item)
                                         },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -431,7 +474,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .clip(MaterialTheme.shapes.medium)
                                         .clickable {
-                                            vm.selected = null
+                                            vm.startEditSession(null, null, mode)
                                             onItemSelected(ResultItem(id = "manual", title = "New Card"))
                                         },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -461,7 +504,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.medium)
                         .clickable {
-                            vm.selected = null
+                            vm.startEditSession(null, null, mode)
                             onItemSelected(ResultItem(id = "manual", title = "New Card"))
                         },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -553,5 +596,179 @@ fun HomeGlowBackdrop(
                     )
                 )
         )
+    }
+}
+
+@Composable
+fun DraftCard(
+    draft: com.showcard.app.model.CardData,
+    onContinue: () -> Unit,
+    onClear: () -> Unit
+) {
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("Clear Draft") },
+            text = { Text("This will permanently delete your unsaved changes. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirm = false
+                    onClear()
+                }) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .clip(MaterialTheme.shapes.extraLarge),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Preview as background
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(alpha = 0.5f)
+            ) {
+                if (!draft.thumbnailPath.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = draft.thumbnailPath,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    CardPreview(
+                        title = draft.title,
+                        category = draft.category,
+                        genres = draft.genres,
+                        subtitle = draft.subtitle,
+                        imageModel = draft.imageUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        aspectRatio = draft.aspectRatio,
+                        cardCorner = 0f, // Fill the surface
+                        posterCorner = draft.posterCorner,
+                        windowCorner = draft.windowCorner,
+                        posterScale = draft.posterScale,
+                        posterX = draft.posterX,
+                        posterY = draft.posterY,
+                        frameHeight = draft.frameHeight,
+                        bgType = draft.bgType,
+                        bgBlur = draft.bgBlur,
+                        bgZoom = draft.bgZoom,
+                        bgOpacity = draft.bgOpacity,
+                        titleSize = draft.titleSize,
+                        subtitleSize = draft.subtitleSize,
+                        categorySize = draft.categorySize,
+                        genresSize = draft.genresSize,
+                        titleColor = Color(draft.titleColor.toULong()),
+                        fontFamily = when(draft.fontType) {
+                            "Sans" -> FontFamily.SansSerif
+                            "Serif" -> FontFamily.Serif
+                            "Mono" -> FontFamily.Monospace
+                            else -> FontFamily.Default
+                        },
+                        textAlign = when(draft.titleAlign) {
+                            "Center" -> androidx.compose.ui.text.style.TextAlign.Center
+                            "End" -> androidx.compose.ui.text.style.TextAlign.End
+                            "Right" -> androidx.compose.ui.text.style.TextAlign.Right
+                            else -> androidx.compose.ui.text.style.TextAlign.Start
+                        },
+                        categoryAlign = when(draft.categoryAlign) {
+                            "Center" -> androidx.compose.ui.text.style.TextAlign.Center
+                            "End" -> androidx.compose.ui.text.style.TextAlign.End
+                            "Right" -> androidx.compose.ui.text.style.TextAlign.Right
+                            else -> androidx.compose.ui.text.style.TextAlign.Start
+                        },
+                        genresAlign = when(draft.genresAlign) {
+                            "Center" -> androidx.compose.ui.text.style.TextAlign.Center
+                            "End" -> androidx.compose.ui.text.style.TextAlign.End
+                            "Right" -> androidx.compose.ui.text.style.TextAlign.Right
+                            else -> androidx.compose.ui.text.style.TextAlign.Start
+                        },
+                        titleLetterSpacing = draft.titleSpacing,
+                        subtitleLetterSpacing = draft.subtitleSpacing,
+                        categoryLetterSpacing = draft.categorySpacing,
+                        genresLetterSpacing = draft.genresSpacing,
+                        textPos = draft.textPos,
+                        useGradientText = draft.useGradientText,
+                        solidBgColor = Color(draft.solidBgColor.toULong()),
+                        showText = true,
+                        showDesc = draft.showDesc,
+                        overview = draft.overview,
+                        descSize = draft.descSize,
+                        bgGradientStart = Color(draft.bgGradientStart.toULong()),
+                        bgGradientEnd = Color(draft.bgGradientEnd.toULong()),
+                        gradientStart = Color(draft.textGradientStart.toULong()),
+                        gradientEnd = Color(draft.textGradientEnd.toULong()),
+                        showCategoryLine = draft.showCategoryLine,
+                        applyFontToAll = draft.applyFontToAll
+                    )
+                }
+            }
+
+            // DRAFT Label
+            Surface(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .align(Alignment.TopStart),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)
+            ) {
+                Text(
+                    "DRAFT",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black
+                )
+            }
+
+            // Actions
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                        )
+                    )
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = onContinue,
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    Text("Continue", fontWeight = FontWeight.Bold)
+                }
+                FilledTonalButton(
+                    onClick = { showClearConfirm = true },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text("Clear")
+                }
+            }
+        }
     }
 }

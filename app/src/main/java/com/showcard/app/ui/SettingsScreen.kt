@@ -198,9 +198,9 @@ fun SettingsScreen(vm: MainViewModel, contentPadding: PaddingValues = PaddingVal
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Liquid glass UI (experimental)", style = MaterialTheme.typography.labelLarge)
+                        Text("Glass UI for navigation bar (experimental)", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            "Restart Showcard for this to take effect.",
+                            "Restarting the app is recommended.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )

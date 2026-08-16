@@ -14,7 +14,8 @@ import java.io.IOException
 object ApiClient {
     private var tmdbRetrofit: Retrofit? = null
     private var iTunesRetrofit: Retrofit? = null
-    private var rawgRetrofit: Retrofit? = null
+    private var igdbRetrofit: Retrofit? = null
+    private var twitchAuthRetrofit: Retrofit? = null
     private var lastFmRetrofit: Retrofit? = null
     private var listenBrainzRetrofit: Retrofit? = null
     private var deezerRetrofit: Retrofit? = null
@@ -61,8 +62,14 @@ object ApiClient {
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
 
-        rawgRetrofit = Retrofit.Builder()
-            .baseUrl("https://api.rawg.io/api/")
+        igdbRetrofit = Retrofit.Builder()
+            .baseUrl("https://api.igdb.com/v4/")
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+
+        twitchAuthRetrofit = Retrofit.Builder()
+            .baseUrl("https://id.twitch.tv/")
             .client(client)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
@@ -100,7 +107,8 @@ object ApiClient {
 
     fun tmdb(): Retrofit = tmdbRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun iTunes(): Retrofit = iTunesRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
-    fun rawg(): Retrofit = rawgRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
+    fun igdb(): Retrofit = igdbRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
+    fun twitchAuth(): Retrofit = twitchAuthRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun lastFm(): Retrofit = lastFmRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun listenBrainz(): Retrofit = listenBrainzRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")
     fun deezer(): Retrofit = deezerRetrofit ?: throw IllegalStateException("ApiClient not initialized. Call ApiClient.init(context) first.")

@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -24,7 +25,8 @@ android {
         versionName = "1.2"
 
         buildConfigField("String", "TMDB_KEY", "\"${localProperties.getProperty("tmdb.key") ?: ""}\"")
-        buildConfigField("String", "RAWG_KEY", "\"${localProperties.getProperty("rawg.key") ?: ""}\"")
+        buildConfigField("String", "IGDB_CLIENT_ID", "\"${localProperties.getProperty("igdb.client.id") ?: ""}\"")
+        buildConfigField("String", "IGDB_CLIENT_SECRET", "\"${localProperties.getProperty("igdb.client.secret") ?: ""}\"")
         buildConfigField("String", "LASTFM_KEY", "\"${localProperties.getProperty("lastfm.key") ?: ""}\"")
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${localProperties.getProperty("spotify.client.id") ?: ""}\"")
         buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"${localProperties.getProperty("spotify.client.secret") ?: ""}\"")
@@ -70,6 +72,12 @@ dependencies {
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    // Room
+    val roomVersion = "2.6.1"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
     
     // Google Fonts
     implementation("androidx.compose.ui:ui-text-google-fonts:1.7.8")

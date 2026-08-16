@@ -2,7 +2,15 @@ package com.showcard.app.data
 
 import com.showcard.app.model.ResultItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.Locale
+import com.showcard.app.data.local.toEntity
+import com.showcard.app.data.local.toModel
 
 interface SearchRepository {
     suspend fun searchMovies(query: String): List<com.showcard.app.model.ResultItem>
@@ -14,6 +22,19 @@ interface SearchRepository {
     
     suspend fun importFromDeezer(trackId: String): com.showcard.app.model.ResultItem?
     suspend fun importFromSpotify(trackId: String): com.showcard.app.model.ResultItem?
+
+    // Library & Drafts
+    suspend fun saveDraft(card: com.showcard.app.model.CardData)
+    suspend fun getDraftForCategory(category: String): com.showcard.app.model.CardData?
+    suspend fun clearDraft(category: String)
+    suspend fun saveToLibrary(card: com.showcard.app.model.CardData)
+    fun getLibraryCards(): kotlinx.coroutines.flow.Flow<List<com.showcard.app.model.CardData>>
+    suspend fun deleteLibraryCard(card: com.showcard.app.model.CardData)
+
+    // Categories
+    fun getCategories(): Flow<List<com.showcard.app.model.Category>>
+    suspend fun saveCategory(category: com.showcard.app.model.Category)
+    suspend fun deleteCategory(category: com.showcard.app.model.Category, reassignTo: String?)
 }
 
 private val GENRE_MAP = mapOf(
@@ -25,14 +46,80 @@ private val GENRE_MAP = mapOf(
 
 class Repository(private val tmdbApi: TMDBApi = ApiClient.tmdb().create(TMDBApi::class.java),
                  private val iTunesApi: ITunesApi = ApiClient.iTunes().create(ITunesApi::class.java),
-                 private val rawgApi: RAWGApi = ApiClient.rawg().create(RAWGApi::class.java),
+                 private val igdbApi: IGDBApi = ApiClient.igdb().create(IGDBApi::class.java),
+                 private val twitchAuthApi: TwitchAuthApi = ApiClient.twitchAuth().create(TwitchAuthApi::class.java),
                  private val lastFmApi: LastFmApi = ApiClient.lastFm().create(LastFmApi::class.java),
                  private val listenBrainzApi: ListenBrainzApi = ApiClient.listenBrainz().create(ListenBrainzApi::class.java),
                  private val deezerApi: DeezerApi = ApiClient.deezer().create(DeezerApi::class.java),
                  private val spotifyAuthApi: SpotifyAuthApi = ApiClient.spotifyAuth().create(SpotifyAuthApi::class.java),
-                 private val spotifyApi: SpotifyApi = ApiClient.spotify().create(SpotifyApi::class.java)) : SearchRepository {
+                 private val spotifyApi: SpotifyApi = ApiClient.spotify().create(SpotifyApi::class.java),
+                 private val cardDao: com.showcard.app.data.local.CardDao? = null) : SearchRepository {
 
     private var spotifyToken: String? = null
+    private var igdbToken: String? = null
+
+    override suspend fun saveDraft(card: com.showcard.app.model.CardData) {
+        withContext(Dispatchers.IO) {
+            cardDao?.let { dao ->
+                card.draftCategory?.let { dao.deleteDraftForCategory(it) }
+                dao.insertCard(card.toEntity().copy(isDraft = true))
+            }
+        }
+    }
+
+    override suspend fun getDraftForCategory(category: String): com.showcard.app.model.CardData? = withContext(Dispatchers.IO) {
+        cardDao?.getDraftForCategory(category)?.toModel()
+    }
+
+    override suspend fun clearDraft(category: String) {
+        withContext(Dispatchers.IO) {
+            cardDao?.deleteDraftForCategory(category)
+        }
+    }
+
+    override suspend fun saveToLibrary(card: com.showcard.app.model.CardData) {
+        withContext(Dispatchers.IO) {
+            cardDao?.let { dao ->
+                card.draftCategory?.let { dao.deleteDraftForCategory(it) }
+                dao.insertCard(card.toEntity().copy(isDraft = false))
+            }
+        }
+    }
+
+    override fun getLibraryCards(): Flow<List<com.showcard.app.model.CardData>> {
+        val dao = cardDao ?: return flowOf(emptyList())
+        return dao.getAllSavedCards().map { list ->
+            list.map { it.toModel() }
+        }
+    }
+
+    override suspend fun deleteLibraryCard(card: com.showcard.app.model.CardData) {
+        withContext(Dispatchers.IO) {
+            cardDao?.deleteCard(card.toEntity())
+        }
+    }
+
+    override fun getCategories(): Flow<List<com.showcard.app.model.Category>> {
+        val dao = cardDao ?: return flowOf(emptyList())
+        return dao.getAllCategories().map { list ->
+            list.map { it.toModel() }
+        }
+    }
+
+    override suspend fun saveCategory(category: com.showcard.app.model.Category) {
+        withContext(Dispatchers.IO) {
+            cardDao?.insertCategory(category.toEntity())
+        }
+    }
+
+    override suspend fun deleteCategory(category: com.showcard.app.model.Category, reassignTo: String?) {
+        withContext(Dispatchers.IO) {
+            cardDao?.let { dao ->
+                reassignTo?.let { dao.reassignCards(category.id) }
+                dao.deleteCategory(category.toEntity())
+            }
+        }
+    }
 
     override suspend fun searchMovies(query: String): List<ResultItem> = withContext(Dispatchers.IO) {
         if (Constants.TMDB_KEY.isEmpty()) throw IllegalStateException("API_KEY_MISSING")
@@ -80,23 +167,61 @@ class Repository(private val tmdbApi: TMDBApi = ApiClient.tmdb().create(TMDBApi:
     }
 
     override suspend fun searchGames(query: String): List<ResultItem> = withContext(Dispatchers.IO) {
-        if (Constants.RAWG_KEY.isEmpty()) throw IllegalStateException("API_KEY_MISSING")
+        if (Constants.IGDB_CLIENT_ID.isEmpty() || Constants.IGDB_CLIENT_SECRET.isEmpty()) throw IllegalStateException("API_KEY_MISSING")
         try {
-            val res = rawgApi.searchGames(Constants.RAWG_KEY, query)
-            res.results?.map {
-                val year = it.released?.take(4) ?: ""
+            if (igdbToken == null) {
+                val tokenRes = twitchAuthApi.getToken(Constants.IGDB_CLIENT_ID, Constants.IGDB_CLIENT_SECRET)
+                igdbToken = tokenRes.access_token
+            }
+
+            val escapedQuery = query.replace("\"", "\\\"")
+            val apcalQuery = "search \"$escapedQuery\"; fields name, summary, rating, first_release_date, genres.name, platforms.name, cover.url; limit 20;"
+            
+            val requestBody = apcalQuery.toRequestBody("text/plain".toMediaTypeOrNull())
+
+            val res = igdbApi.searchGames(
+                Constants.IGDB_CLIENT_ID,
+                "Bearer $igdbToken",
+                requestBody
+            )
+
+            res.map {
+                val year = it.first_release_date?.let { ts ->
+                    val date = java.util.Date(ts * 1000L)
+                    val cal = java.util.Calendar.getInstance().apply { time = date }
+                    cal.get(java.util.Calendar.YEAR).toString()
+                } ?: ""
+                
+                val platformList = it.platforms?.take(3)?.joinToString(", ") { p -> p.name } ?: ""
+                val score = it.rating?.let { r -> String.format(Locale.US, "%.1f / 5", r / 20f) }
+                
+                val overview = buildString {
+                    if (!score.isNullOrEmpty()) append("Rating: $score\n")
+                    if (platformList.isNotEmpty()) append("Platforms: $platformList\n\n")
+                    append(it.summary ?: "")
+                }.trim()
+
                 ResultItem(
-                    id = "rawg_${it.id}",
-                    title = it.name ?: "",
+                    id = "igdb_${it.id}",
+                    title = it.name ?: "Unknown Game",
                     subtitle = if (year.isNotEmpty()) "($year)" else "",
-                    image = it.background_image,
+                    image = it.cover?.url?.let { url ->
+                        val protocolUrl = if (url.startsWith("//")) "https:$url" else url
+                        protocolUrl.replace("t_thumb", "t_1080p")
+                    },
                     typeLabel = "Game",
-                    overview = "Rating: ${it.rating ?: 0f}",
+                    overview = overview,
                     releaseYear = year,
-                    genres = "" // RAWG mapping omitted for brevity but can be added
+                    genres = it.genres?.joinToString(" - ") { g -> g.name }?.lowercase() ?: ""
                 )
-            } ?: emptyList()
-        } catch (e: Exception) { emptyList() }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            if (e is retrofit2.HttpException && e.code() == 401) {
+                igdbToken = null // Reset token on auth error
+            }
+            emptyList()
+        }
     }
 
     private fun cleanMusicTerm(input: String): String {
@@ -288,3 +413,109 @@ class Repository(private val tmdbApi: TMDBApi = ApiClient.tmdb().create(TMDBApi:
         }
     }
 }
+
+private fun com.showcard.app.model.CardData.toEntity() = com.showcard.app.data.local.CardEntity(
+    id = id,
+    title = title,
+    subtitle = subtitle,
+    category = category,
+    genres = genres,
+    imageUrl = imageUrl,
+    overview = overview,
+    aspectRatio = aspectRatio,
+    canvasW = canvasW,
+    canvasH = canvasH,
+    frameHeight = frameHeight,
+    posterScale = posterScale,
+    posterX = posterX,
+    posterY = posterY,
+    textPos = textPos,
+    cardCorner = cardCorner,
+    posterCorner = posterCorner,
+    windowCorner = windowCorner,
+    bgType = bgType,
+    bgBlur = bgBlur,
+    bgZoom = bgZoom,
+    bgOpacity = bgOpacity,
+    solidBgColor = solidBgColor,
+    bgGradientStart = bgGradientStart,
+    bgGradientEnd = bgGradientEnd,
+    titleSize = titleSize,
+    subtitleSize = subtitleSize,
+    categorySize = categorySize,
+    genresSize = genresSize,
+    descSize = descSize,
+    titleAlign = titleAlign,
+    categoryAlign = categoryAlign,
+    genresAlign = genresAlign,
+    titleSpacing = titleSpacing,
+    subtitleSpacing = subtitleSpacing,
+    categorySpacing = categorySpacing,
+    genresSpacing = genresSpacing,
+    titleColor = titleColor,
+    textGradientStart = textGradientStart,
+    textGradientEnd = textGradientEnd,
+    useGradientText = useGradientText,
+    showDesc = showDesc,
+    showCategoryLine = showCategoryLine,
+    applyFontToAll = applyFontToAll,
+    fontType = fontType,
+    customFontUri = customFontUri,
+    isDraft = isDraft,
+    draftCategory = draftCategory,
+    thumbnailPath = thumbnailPath,
+    lastModified = lastModified
+)
+
+private fun com.showcard.app.data.local.CardEntity.toModel() = com.showcard.app.model.CardData(
+    id = id,
+    title = title,
+    subtitle = subtitle,
+    category = category,
+    genres = genres,
+    imageUrl = imageUrl,
+    overview = overview,
+    aspectRatio = aspectRatio,
+    canvasW = canvasW,
+    canvasH = canvasH,
+    frameHeight = frameHeight,
+    posterScale = posterScale,
+    posterX = posterX,
+    posterY = posterY,
+    textPos = textPos,
+    cardCorner = cardCorner,
+    posterCorner = posterCorner,
+    windowCorner = windowCorner,
+    bgType = bgType,
+    bgBlur = bgBlur,
+    bgZoom = bgZoom,
+    bgOpacity = bgOpacity,
+    solidBgColor = solidBgColor,
+    bgGradientStart = bgGradientStart,
+    bgGradientEnd = bgGradientEnd,
+    titleSize = titleSize,
+    subtitleSize = subtitleSize,
+    categorySize = categorySize,
+    genresSize = genresSize,
+    descSize = descSize,
+    titleAlign = titleAlign,
+    categoryAlign = categoryAlign,
+    genresAlign = genresAlign,
+    titleSpacing = titleSpacing,
+    subtitleSpacing = subtitleSpacing,
+    categorySpacing = categorySpacing,
+    genresSpacing = genresSpacing,
+    titleColor = titleColor,
+    textGradientStart = textGradientStart,
+    textGradientEnd = textGradientEnd,
+    useGradientText = useGradientText,
+    showDesc = showDesc,
+    showCategoryLine = showCategoryLine,
+    applyFontToAll = applyFontToAll,
+    fontType = fontType,
+    customFontUri = customFontUri,
+    isDraft = isDraft,
+    draftCategory = draftCategory,
+    thumbnailPath = thumbnailPath,
+    lastModified = lastModified
+)
