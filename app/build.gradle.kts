@@ -21,8 +21,8 @@ android {
         applicationId = "com.showcard.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.2"
+        versionCode = 3
+        versionName = "1.3"
 
         buildConfigField("String", "TMDB_KEY", "\"${localProperties.getProperty("tmdb.key") ?: ""}\"")
         buildConfigField("String", "IGDB_CLIENT_ID", "\"${localProperties.getProperty("igdb.client.id") ?: ""}\"")
